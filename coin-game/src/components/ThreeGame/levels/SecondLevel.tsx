@@ -1,5 +1,4 @@
-//@ts-nocheck
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Stats } from "@react-three/drei";
 
 import Plane from "../components/Plane";
@@ -8,6 +7,8 @@ import Object from "../components/Object";
 import Coin from "../components/Coin";
 import { mapDataString } from "../utils/mapDataString";
 import { chest, orb } from "../utils/textureManager";
+import { useThree } from "@react-three/fiber";
+import { calcDistance } from "../utils/calcDistance";
 
 const mapData = mapDataString(`
 # # # # # # # # # # # # # # # # #
@@ -64,9 +65,29 @@ const resolveMapTile = (type, x, y, mapData, setCurrentMap, onCoinCollect) => {
   }
 };
 
-const SecondLevel = ({ onCoinCollect }) => {
+const SecondLevel = ({ onCoinCollect, onLevelComplete }) => {
   const [colour, setColour] = useState("#2E8B57");
   const [currentMap, setCurrentMap] = useState(mapData);
+
+  const { scene } = useThree();
+
+  useEffect(() => {
+    const checkPortalCollision = () => {
+      const player = scene.children.find(child => child.name === "Player");
+      const portal = scene.children.find(child => child.name === "Portal");
+      
+      if (player && portal) {
+        const distance = calcDistance(player.position, portal.position);
+        if (distance < 2) {
+          console.log("Portal reached!");
+          onLevelComplete();
+        }
+      }
+    };
+
+    const interval = setInterval(checkPortalCollision, 100);
+    return () => clearInterval(interval);
+  }, [scene, onLevelComplete]);
 
   const memoizedMapData = useMemo(() => {
     return currentMap.map((row, y) =>
@@ -78,46 +99,24 @@ const SecondLevel = ({ onCoinCollect }) => {
     <>
       <Player />
       <Plane position={[0, 0, 0]} colour={colour} />
-      <ambientLight intensity={0.1} />
       {memoizedMapData}
       
       {/* Decorative lights */}
       <Object position={[5, 0.5, 5]} texture={orb} />
-      <pointLight
-        position={[5, 1.1, 5]}
-        intensity={2}
-        castShadow={true}
-        penumbra={1}
-        color="purple"
-      />
       
       <Object position={[12, 0.5, 5]} texture={orb} />
-      <pointLight
-        position={[12, 1.1, 5]}
-        intensity={2}
-        castShadow={true}
-        penumbra={1}
-        color="purple"
-      />
 
       {/* Portal light to next level */}
+
       <rectAreaLight
-        position={[8, 1, 2]}
-        intensity={5}
+        position={[15.5, 1, 11]}
+        intensity={10}
         width={2}
         height={2}
-        color="green"
+        rotation={[0, 20.4, 0]}
+        color="yellow"
         name="Portal"
       />
-
-      <spotLight
-        position={[8, 10, 8]}
-        angle={0.5}
-        intensity={1}
-        castShadow={true}
-        penumbra={1}
-      />
-      <Stats className="stats" />
     </>
   );
 };
